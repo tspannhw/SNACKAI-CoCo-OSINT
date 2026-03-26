@@ -1,0 +1,427 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: #0d1117;
+  color: #e6edf3;
+  min-height: 100vh;
+}
+
+.dashboard {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 24px;
+  background: linear-gradient(135deg, #161b22 0%, #21262d 100%);
+  border-bottom: 1px solid #30363d;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo-icon {
+  width: 36px;
+  height: 36px;
+}
+
+.header h1 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  background: linear-gradient(90deg, #58a6ff, #00ff88);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.header-center .stats {
+  display: flex;
+  gap: 24px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.stat-value {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #58a6ff;
+}
+
+.stat.threat .stat-value {
+  color: #f85149;
+}
+
+.stat-label {
+  font-size: 0.7rem;
+  color: #8b949e;
+  text-transform: uppercase;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.auto-refresh {
+  font-size: 0.75rem;
+  color: #8b949e;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.refresh-btn {
+  padding: 8px 14px;
+  background: #238636;
+  border: none;
+  border-radius: 6px;
+  color: white;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.refresh-btn:hover { background: #2ea043; }
+.refresh-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.refresh-btn.spinning { animation: spin 1s linear infinite; }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+.last-update {
+  font-size: 0.75rem;
+  color: #8b949e;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 24px;
+  background: #161b22;
+  border-bottom: 1px solid #30363d;
+  overflow-x: auto;
+}
+
+.tabs button {
+  padding: 8px 16px;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: #8b949e;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.tabs button:hover { background: #21262d; color: #e6edf3; }
+.tabs button.active { background: #238636; color: white; }
+
+.content {
+  flex: 1;
+  padding: 16px 24px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  background: linear-gradient(135deg, #161b22 0%, #1c2128 100%);
+  border: 1px solid #30363d;
+  border-radius: 8px;
+  padding: 16px;
+  min-height: 400px;
+}
+
+.card.wide { grid-column: span 2; }
+.card.map-card { min-height: 600px; }
+
+.card h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 12px;
+  color: #e6edf3;
+  border-bottom: 1px solid #30363d;
+  padding-bottom: 8px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.list.tall { max-height: 500px; }
+
+.list-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 10px;
+  background: #21262d;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  gap: 12px;
+}
+
+.mag { font-weight: 700; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; }
+.mag-1, .mag-2 { background: #3fb950; color: #000; }
+.mag-3, .mag-4 { background: #f0883e; color: #000; }
+.mag-5, .mag-6 { background: #f85149; color: #fff; }
+.mag-7, .mag-8, .mag-9 { background: #8b0000; color: #fff; }
+
+.place, .sat-name, .asteroid-name, .country, .currency-code, .alert-event, .ransomware-group, .launch-name { 
+  flex: 1; 
+  white-space: nowrap; 
+  overflow: hidden; 
+  text-overflow: ellipsis; 
+}
+
+.leader, .sat-id, .asteroid-dist, .currency-rate { color: #8b949e; font-size: 0.75rem; }
+
+.weather-grid, .aqi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.weather-item, .aqi-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 14px;
+  background: #21262d;
+  border-radius: 8px;
+}
+
+.weather-city, .aqi-city { font-size: 0.9rem; font-weight: 600; margin-bottom: 4px; }
+.weather-temp { font-size: 1.8rem; font-weight: 700; color: #58a6ff; }
+.weather-wind { font-size: 0.75rem; color: #8b949e; }
+
+.aqi-value { font-size: 2rem; font-weight: 700; }
+.aqi-good { border-left: 4px solid #3fb950; }
+.aqi-good .aqi-value { color: #3fb950; }
+.aqi-moderate { border-left: 4px solid #f0883e; }
+.aqi-moderate .aqi-value { color: #f0883e; }
+.aqi-unhealthy { border-left: 4px solid #f85149; }
+.aqi-unhealthy .aqi-value { color: #f85149; }
+.aqi-hazardous { border-left: 4px solid #8b0000; }
+.aqi-hazardous .aqi-value { color: #8b0000; }
+
+.weather-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.weather-detail-item {
+  padding: 16px;
+  background: #21262d;
+  border-radius: 8px;
+  text-align: center;
+}
+
+.weather-header { font-size: 0.9rem; font-weight: 600; margin-bottom: 8px; }
+.weather-main { font-size: 2rem; font-weight: 700; color: #58a6ff; }
+.weather-sub { font-size: 0.75rem; color: #8b949e; margin-top: 8px; }
+
+.alert-item {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.alert-severity {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.alert-severity.extreme { background: #8b0000; }
+.alert-severity.severe { background: #f85149; }
+.alert-severity.moderate { background: #f0883e; }
+.alert-severity.minor { background: #3fb950; color: #000; }
+
+.alert-details { display: flex; flex-direction: column; width: 100%; }
+.alert-event { font-weight: 600; }
+.alert-area { font-size: 0.7rem; color: #8b949e; }
+
+.disaster-item { background: #2d1f1f; border-left: 3px solid #f85149; }
+.disaster-type { font-weight: 600; color: #f85149; text-transform: uppercase; font-size: 0.7rem; }
+
+.threat-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.threat-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px;
+  background: #21262d;
+  border-radius: 8px;
+  border-left: 4px solid #f85149;
+}
+
+.threat-count { font-size: 1.8rem; font-weight: 700; color: #f85149; }
+.threat-source { font-size: 0.75rem; color: #8b949e; }
+
+.ip-item { font-family: monospace; }
+.ip-address { color: #f85149; font-size: 0.75rem; flex: 1; }
+.ip-source { font-size: 0.65rem; color: #8b949e; background: #21262d; padding: 2px 6px; border-radius: 4px; }
+
+.url-item { flex-direction: column; align-items: flex-start; }
+.url-threat { font-size: 0.65rem; color: #f0883e; text-transform: uppercase; font-weight: 600; }
+.url-text { font-size: 0.7rem; color: #8b949e; word-break: break-all; }
+
+.ransomware-group { color: #f85149; font-weight: 600; }
+.ransomware-date { font-size: 0.7rem; color: #8b949e; }
+
+.launch-item { background: #1f2d1f; border-left: 3px solid #3fb950; }
+.launch-date { font-size: 0.7rem; color: #3fb950; font-weight: 600; }
+
+.crypto-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.crypto-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px;
+  background: #21262d;
+  border-radius: 8px;
+}
+
+.crypto-name { font-size: 0.8rem; font-weight: 600; margin-bottom: 4px; }
+.crypto-price { font-size: 1.3rem; font-weight: 700; color: #58a6ff; }
+.crypto-change { font-size: 0.8rem; margin-top: 4px; }
+.crypto-change.up { color: #3fb950; }
+.crypto-change.down { color: #f85149; }
+
+.fear-greed { display: flex; justify-content: center; padding: 30px; }
+.fg-main { text-align: center; }
+.fg-value { font-size: 5rem; font-weight: 700; }
+.fg-label { font-size: 1.2rem; margin-top: 8px; }
+.fg-extreme-fear { color: #f85149; }
+.fg-fear { color: #f0883e; }
+.fg-neutral { color: #8b949e; }
+.fg-greed { color: #3fb950; }
+.fg-extreme-greed { color: #238636; }
+
+.iss-info { text-align: center; }
+.iss-coords { font-size: 1rem; margin-bottom: 16px; }
+.iss-coords strong { color: #FFD700; }
+
+.status-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+}
+
+.status-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #21262d;
+  border-radius: 4px;
+  font-size: 0.7rem;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.status-item.ok .status-dot { background: #3fb950; }
+.status-item.fail .status-dot { background: #f85149; }
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 24px;
+  background: #161b22;
+  border-top: 1px solid #30363d;
+  font-size: 0.75rem;
+  color: #8b949e;
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  gap: 16px;
+}
+
+.spinner {
+  width: 40px;
+  height: 40px;
+  border: 3px solid #30363d;
+  border-top-color: #58a6ff;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  color: #f85149;
+}
+
+.leaflet-container { background: #0d1117; }
+
+.owasp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.owasp-item { background: #161b22; border-radius: 8px; padding: 14px; border-left: 4px solid #484f58; }
+.owasp-item.severity-critical { border-left-color: #ff4444; }
+.owasp-item.severity-high { border-left-color: #ff8c00; }
+.owasp-item.severity-medium { border-left-color: #ffd700; }
+.owasp-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.owasp-id { font-weight: 700; color: #58a6ff; font-size: 0.85em; }
+.severity-badge { font-size: 0.7em; padding: 2px 8px; border-radius: 10px; font-weight: 600; text-transform: uppercase; }
+.severity-badge.critical { background: rgba(255,68,68,0.2); color: #ff4444; }
+.severity-badge.high { background: rgba(255,140,0,0.2); color: #ff8c00; }
+.severity-badge.medium { background: rgba(255,215,0,0.2); color: #ffd700; }
+.owasp-item h4 { margin: 4px 0; color: #e6edf3; font-size: 0.95em; }
+.owasp-desc { color: #8b949e; font-size: 0.8em; margin: 6px 0; line-height: 1.4; }
+.owasp-mitigations { display: flex; flex-wrap: wrap; gap: 4px; }
+.mitigation-tag { background: #21262d; color: #7ee787; font-size: 0.7em; padding: 2px 8px; border-radius: 10px; border: 1px solid #30363d; }
+.fw-name { font-weight: 600; color: #58a6ff; }
+.fw-focus { color: #8b949e; font-size: 0.85em; }
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: #21262d; }
+::-webkit-scrollbar-thumb { background: #484f58; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #6e7681; }

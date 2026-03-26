@@ -1,0 +1,63 @@
+-- OSINT Data Load Script
+-- Run: snowsql -c tspann1 -f load_to_snowflake.sql
+
+USE DATABASE OSINT_DB;
+USE SCHEMA OSINT;
+
+-- Create file format and stage
+CREATE FILE FORMAT IF NOT EXISTS JSON_FORMAT TYPE = 'JSON' STRIP_OUTER_ARRAY = FALSE;
+CREATE STAGE IF NOT EXISTS OSINT_STAGE FILE_FORMAT = JSON_FORMAT;
+
+-- Upload the JSON file to stage
+PUT file://osint_data.json @OSINT_STAGE AUTO_COMPRESS=TRUE OVERWRITE=TRUE;
+
+-- Load raw data
+COPY INTO RAW_OSINT_DATA (SOURCE_NAME, RAW_DATA)
+FROM (
+    SELECT 
+        $1:key::VARCHAR AS SOURCE_NAME,
+        $1:value AS RAW_DATA
+    FROM @OSINT_STAGE/osint_data.json.gz (FILE_FORMAT => 'JSON')
+);
+
+-- Create flattened views for analysis
+CREATE OR REPLACE VIEW V_FLIGHTS AS
+SELECT 
+    f.value[0]::VARCHAR AS ICAO24,
+    f.value[1]::VARCHAR AS CALLSIGN,
+    f.value[2]::VARCHAR AS ORIGIN_COUNTRY,
+    f.value[5]::FLOAT AS LONGITUDE,
+    f.value[6]::FLOAT AS LATITUDE,
+    f.value[7]::FLOAT AS ALTITUDE,
+    f.value[9]::FLOAT AS VELOCITY,
+    CURRENT_TIMESTAMP() AS LOAD_TS
+FROM RAW_OSINT_DATA,
+LATERAL FLATTEN(input => RAW_DATA:states) f
+WHERE SOURCE_NAME = 'OpenSky_Flights';
+
+CREATE OR REPLACE VIEW V_EARTHQUAKES AS
+SELECT 
+    e.value:id::VARCHAR AS EVENT_ID,
+    e.value:properties:mag::FLOAT AS MAGNITUDE,
+    e.value:properties:place::VARCHAR AS PLACE,
+    TO_TIMESTAMP(e.value:properties:time::NUMBER / 1000) AS EVENT_TIME,
+    e.value:geometry:coordinates[0]::FLOAT AS LONGITUDE,
+    e.value:geometry:coordinates[1]::FLOAT AS LATITUDE,
+    e.value:geometry:coordinates[2]::FLOAT AS DEPTH,
+    CURRENT_TIMESTAMP() AS LOAD_TS
+FROM RAW_OSINT_DATA,
+LATERAL FLATTEN(input => RAW_DATA:features) e
+WHERE SOURCE_NAME = 'USGS_Earthquakes';
+
+CREATE OR REPLACE VIEW V_THREAT_IPS AS
+SELECT 
+    t.value::VARCHAR AS IP_ADDRESS,
+    'IPSUM' AS SOURCE,
+    CURRENT_TIMESTAMP() AS LOAD_TS
+FROM RAW_OSINT_DATA,
+LATERAL FLATTEN(input => RAW_DATA:ips) t
+WHERE SOURCE_NAME = 'Threat_IPSUM';
+
+SELECT 'Data loaded successfully' AS STATUS;
+SELECT COUNT(*) AS FLIGHT_COUNT FROM V_FLIGHTS;
+SELECT COUNT(*) AS EARTHQUAKE_COUNT FROM V_EARTHQUAKES;
