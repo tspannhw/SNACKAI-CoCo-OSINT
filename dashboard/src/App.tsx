@@ -74,6 +74,12 @@ function App() {
   const threatOpenPhish = data.Threat_OpenPhish || {};
   const threatRansomware = data.Threat_Ransomware || [];
   const gdacsDisasters = data.GDACS_Disasters?.features || [];
+
+  // Vulnerabilities & Security News
+  const cisaKev = data.CISA_KEV?.vulnerabilities || [];
+  const githubAdvisories = Array.isArray(data.GitHub_Advisories) ? data.GitHub_Advisories : [];
+  const securityNews = Array.isArray(data.Security_News_RSS) ? data.Security_News_RSS : [];
+  const epssScores = data.EPSS_Scores?.data || [];
   
   // Aggregations
   const flightsByCountry = flights.reduce((acc: Record<string, number>, f: any) => {
@@ -111,7 +117,25 @@ function App() {
   const totalThreats = (threatIpsum.count || 0) + (threatFeodo.count || 0) + (threatSSLBL.count || 0) + (threatURLhaus.count || 0) + (threatOpenPhish.count || 0);
   const sourceCount = data._metadata?.source_count || Object.keys(data).filter(k => !k.startsWith('_')).length;
 
-  const tabs = ['overview', 'flights', 'seismic', 'weather', 'space', 'threats', 'markets', 'intel', 'ai-security'];
+  // Vulnerability aggregations
+  const vulnByVendor = cisaKev.reduce((acc: Record<string, number>, v: any) => {
+    const vendor = v.vendorProject || 'Unknown';
+    acc[vendor] = (acc[vendor] || 0) + 1;
+    return acc;
+  }, {});
+  const vulnVendorChart = Object.entries(vulnByVendor).sort((a, b) => (b[1] as number) - (a[1] as number)).slice(0, 10).map(([name, value]) => ({ name, value }));
+  const ransomwareCount = cisaKev.filter((v: any) => v.knownRansomwareCampaignUse === 'Known').length;
+  const totalVulns = cisaKev.length + githubAdvisories.length;
+
+  // News by channel
+  const newsByChannel = securityNews.reduce((acc: Record<string, any[]>, n: any) => {
+    const ch = n.channel || 'other';
+    if (!acc[ch]) acc[ch] = [];
+    acc[ch].push(n);
+    return acc;
+  }, {});
+
+  const tabs = ['overview', 'flights', 'seismic', 'weather', 'space', 'threats', 'vulnerabilities', 'news', 'markets', 'intel', 'ai-security'];
 
   return (
     <div className="dashboard">
@@ -126,6 +150,7 @@ function App() {
             <div className="stat"><span className="stat-value">{earthquakes.length}</span><span className="stat-label">Quakes</span></div>
             <div className="stat"><span className="stat-value">{weatherAlerts.length}</span><span className="stat-label">Alerts</span></div>
             <div className="stat threat"><span className="stat-value">{totalThreats.toLocaleString()}</span><span className="stat-label">Threats</span></div>
+            <div className="stat"><span className="stat-value">{totalVulns.toLocaleString()}</span><span className="stat-label">CVEs</span></div>
             <div className="stat"><span className="stat-value">{sourceCount}</span><span className="stat-label">Sources</span></div>
           </div>
         </div>
@@ -503,6 +528,109 @@ function App() {
                   <div key={i} className="list-item ransomware-item">
                     <span className="ransomware-group">{r.group_name}</span>
                     <span className="ransomware-date">{r.discovered?.slice(0, 10)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'vulnerabilities' && (
+          <div className="grid">
+            <div className="card wide">
+              <h3>🛡️ CISA Known Exploited Vulnerabilities ({cisaKev.length})</h3>
+              <div className="list tall">
+                {cisaKev.slice(0, 25).map((v: any, i: number) => (
+                  <div key={i} className="list-item">
+                    <code className="ip-address">{v.cveID}</code>
+                    <span className="currency-code">{v.vendorProject}</span>
+                    <span className="place">{v.product?.slice(0, 40)}</span>
+                    {v.knownRansomwareCampaignUse === 'Known' && <span className="severity-badge critical">Ransomware</span>}
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="card">
+              <h3>📊 Top Vendors by CVE Count</h3>
+              <ResponsiveContainer width="100%" height={380}>
+                <BarChart data={vulnVendorChart} layout="vertical">
+                  <CartesianGrid strokeDasharray="3 3" stroke="#333" />
+                  <XAxis type="number" tick={{ fill: '#aaa' }} />
+                  <YAxis dataKey="name" type="category" tick={{ fill: '#aaa', fontSize: 11 }} width={100} />
+                  <Tooltip contentStyle={{ background: '#1a1a2e', border: 'none' }} />
+                  <Bar dataKey="value" fill="#ff4444" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="card">
+              <h3>💀 Ransomware-Linked CVEs</h3>
+              <div className="fear-greed">
+                <div className="fg-main">
+                  <div className="fg-value fg-extreme-fear">{ransomwareCount}</div>
+                  <div className="fg-label">of {cisaKev.length} CVEs linked to ransomware</div>
+                </div>
+              </div>
+              <ResponsiveContainer width="100%" height={250}>
+                <PieChart>
+                  <Pie data={[
+                    { name: 'Ransomware', value: ransomwareCount },
+                    { name: 'Other', value: cisaKev.length - ransomwareCount },
+                  ]} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label>
+                    <Cell fill="#ff4444" />
+                    <Cell fill="#00C49F" />
+                  </Pie>
+                  <Tooltip contentStyle={{ background: '#1a1a2e', border: 'none' }} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="card">
+              <h3>🔒 GitHub Security Advisories ({githubAdvisories.length})</h3>
+              <div className="list tall">
+                {githubAdvisories.slice(0, 15).map((a: any, i: number) => (
+                  <div key={i} className="list-item">
+                    <span className={`severity-badge ${(a.severity || 'unknown').toLowerCase()}`}>{a.severity || 'N/A'}</span>
+                    <span className="place">{(a.summary || a.ghsa_id || 'Advisory')?.slice(0, 80)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'news' && (
+          <div className="grid">
+            <div className="card wide">
+              <h3>📰 Security News Headlines ({securityNews.length})</h3>
+              <div className="list tall">
+                {securityNews.slice(0, 30).map((n: any, i: number) => (
+                  <div key={i} className="list-item">
+                    <span className="currency-code">{(n.channel || '').toUpperCase()}</span>
+                    <span className="place">{n.title?.slice(0, 120)}</span>
+                    {n.published && <span className="sat-id">{n.published?.slice(0, 10)}</span>}
+                  </div>
+                ))}
+              </div>
+            </div>
+            {Object.entries(newsByChannel).map(([channel, items]: [string, any]) => (
+              <div key={channel} className="card">
+                <h3>📡 {channel.toUpperCase()} ({(items as any[]).length})</h3>
+                <div className="list">
+                  {(items as any[]).slice(0, 15).map((n: any, i: number) => (
+                    <div key={i} className="list-item">
+                      <span className="place">{n.title?.slice(0, 100)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <div className="card">
+              <h3>📊 EPSS Top Exploit Predictions</h3>
+              <div className="list tall">
+                {epssScores.slice(0, 15).map((e: any, i: number) => (
+                  <div key={i} className="list-item">
+                    <code className="ip-address">{e.cve}</code>
+                    <span className="crypto-price">{(parseFloat(e.epss || 0) * 100).toFixed(1)}%</span>
+                    <span className="sat-id">percentile: {(parseFloat(e.percentile || 0) * 100).toFixed(0)}%</span>
                   </div>
                 ))}
               </div>

@@ -379,6 +379,54 @@ class OSINTDataFetcher:
         self._log("Fetching Tor Relay Info...")
         return {"status": "ok", "info": "Tor metrics at metrics.torproject.org"}
 
+    # ==================== VULNERABILITIES & SECURITY NEWS ====================
+    def fetch_cisa_kev(self):
+        self._log("Fetching CISA Known Exploited Vulnerabilities...")
+        return self._fetch("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", timeout=20)
+
+    def fetch_github_advisories(self):
+        self._log("Fetching GitHub Security Advisories...")
+        return self._fetch("https://api.github.com/advisories?per_page=50", timeout=15)
+
+    def fetch_security_news_rss(self):
+        self._log("Fetching Security News RSS Feeds...")
+        items = []
+        feeds = [
+            ("cisa", "https://www.cisa.gov/cybersecurity-advisories/all.xml"),
+            ("hackernews", "https://feeds.feedburner.com/TheHackersNews"),
+        ]
+        for channel, url in feeds:
+            try:
+                import feedparser
+                feed = feedparser.parse(url)
+                for entry in feed.entries[:25]:
+                    ts = ""
+                    parsed = getattr(entry, "published_parsed", None) or getattr(entry, "updated_parsed", None)
+                    if parsed:
+                        from datetime import timezone
+                        ts = datetime(*parsed[:6], tzinfo=timezone.utc).isoformat()
+                    if not ts:
+                        ts = getattr(entry, "published", "") or getattr(entry, "updated", "") or ""
+                    items.append({
+                        "channel": channel,
+                        "title": entry.get("title", "")[:300],
+                        "author": getattr(entry, "author", "") or channel,
+                        "url": entry.get("link", ""),
+                        "published": ts,
+                    })
+            except ImportError:
+                # feedparser not installed — try raw fetch
+                raw = self._fetch(url, timeout=15)
+                if not isinstance(raw, dict) or "error" not in raw:
+                    items.append({"channel": channel, "title": "Feed fetched (feedparser not installed)", "author": channel, "url": url, "published": ""})
+            except Exception as e:
+                items.append({"channel": channel, "title": f"Error: {str(e)[:100]}", "author": channel, "url": url, "published": ""})
+        return items
+
+    def fetch_epss_scores(self):
+        self._log("Fetching EPSS Exploit Prediction Scores...")
+        return self._fetch("https://api.first.org/data/v1/epss?days=1&limit=100", timeout=15)
+
     # ==================== AI/LLM SECURITY (OWASP) ====================
     def fetch_owasp_llm_top10(self):
         self._log("Fetching OWASP LLM Top 10 Risks...")
@@ -508,6 +556,12 @@ class OSINTDataFetcher:
             # AI/LLM Security
             "OWASP_LLM_Top10": self.fetch_owasp_llm_top10,
             "AI_Threat_Intel": self.fetch_ai_threat_feeds,
+            
+            # Vulnerabilities & Security News
+            "CISA_KEV": self.fetch_cisa_kev,
+            "GitHub_Advisories": self.fetch_github_advisories,
+            "Security_News_RSS": self.fetch_security_news_rss,
+            "EPSS_Scores": self.fetch_epss_scores,
         }
         
         results = {}

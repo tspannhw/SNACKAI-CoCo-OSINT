@@ -225,6 +225,36 @@ class SnowflakeOSINTLoader:
                 SOURCE_NAME VARCHAR(100),
                 RAW_DATA VARIANT
             )
+            """,
+            
+            # Vulnerabilities table (CISA KEV + GitHub Advisories)
+            """
+            CREATE OR REPLACE TABLE VULNERABILITIES (
+                LOAD_TS TIMESTAMP_NTZ DEFAULT CURRENT_TIMESTAMP(),
+                CVE_ID VARCHAR(30),
+                VENDOR VARCHAR(200),
+                PRODUCT VARCHAR(300),
+                VULNERABILITY_NAME VARCHAR(500),
+                DATE_ADDED DATE,
+                DUE_DATE DATE,
+                KNOWN_RANSOMWARE BOOLEAN,
+                SEVERITY VARCHAR(20),
+                SOURCE VARCHAR(50)
+            )
+            """,
+            
+            # News Feeds table (RSS security news)
+            """
+            CREATE OR REPLACE TABLE NEWS_FEEDS (
+                LOAD_TS TIMESTAMP_NTZ DEFAULT CURRENT_TIMESTAMP(),
+                FEED_ID VARCHAR(500),
+                CHANNEL VARCHAR(50),
+                TITLE VARCHAR(500),
+                AUTHOR VARCHAR(200),
+                URL VARCHAR(2000),
+                PUBLISHED TIMESTAMP_NTZ,
+                SOURCE VARCHAR(50)
+            )
             """
         ]
         
@@ -725,53 +755,153 @@ class SnowflakeOSINTLoader:
             print(f"  ✓ Loaded {len(rows)} world leaders")
         cursor.close()
     
+    def load_vulnerabilities(self, data: Dict):
+        """Load vulnerability data from CISA KEV and GitHub Advisories."""
+        cursor = self.conn.cursor()
+        self._use_schema(cursor)
+        rows = []
+        
+        # CISA Known Exploited Vulnerabilities
+        kev = data.get("CISA_KEV", {})
+        vulns = kev.get("vulnerabilities", [])
+        for v in vulns:
+            rows.append((
+                v.get("cveID"),
+                v.get("vendorProject"),
+                v.get("product"),
+                v.get("vulnerabilityName", "")[:500],
+                v.get("dateAdded"),
+                v.get("dueDate"),
+                v.get("knownRansomwareCampaignUse", "Unknown") == "Known",
+                None,  # CISA KEV doesn't include CVSS severity
+                "cisa_kev"
+            ))
+        
+        # GitHub Security Advisories
+        advisories = data.get("GitHub_Advisories", [])
+        if isinstance(advisories, list):
+            for a in advisories[:100]:
+                if not isinstance(a, dict):
+                    continue
+                cve_id = a.get("cve_id")
+                if not cve_id:
+                    continue
+                severity = a.get("severity", "")
+                rows.append((
+                    cve_id,
+                    (a.get("identifiers", [{}])[0].get("value", "") if a.get("identifiers") else ""),
+                    a.get("summary", "")[:300],
+                    a.get("summary", "")[:500],
+                    a.get("published_at", "")[:10] if a.get("published_at") else None,
+                    None,  # No due date from GitHub
+                    False,
+                    severity.upper() if severity else None,
+                    "github_advisory"
+                ))
+        
+        if not rows:
+            print("  - No vulnerability data to load")
+            cursor.close()
+            return
+        
+        if rows:
+            cursor.executemany(
+                """INSERT INTO VULNERABILITIES (CVE_ID, VENDOR, PRODUCT, VULNERABILITY_NAME,
+                   DATE_ADDED, DUE_DATE, KNOWN_RANSOMWARE, SEVERITY, SOURCE)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                rows
+            )
+            print(f"  ✓ Loaded {len(rows)} vulnerabilities")
+        cursor.close()
+    
+    def load_news_feeds(self, data: Dict):
+        """Load security news RSS feed items into NEWS_FEEDS table."""
+        items = data.get("Security_News_RSS", [])
+        if not isinstance(items, list) or not items:
+            print("  - No news feed data to load")
+            return
+        
+        cursor = self.conn.cursor()
+        self._use_schema(cursor)
+        
+        rows = []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            url = item.get("url", "")
+            feed_id = url[-200:] if url else item.get("title", "")[:200]
+            rows.append((
+                feed_id,
+                item.get("channel", "unknown"),
+                item.get("title", "")[:500],
+                item.get("author", "")[:200],
+                url[:2000],
+                item.get("published") or None,
+                "rss"
+            ))
+        
+        if rows:
+            cursor.executemany(
+                """INSERT INTO NEWS_FEEDS (FEED_ID, CHANNEL, TITLE, AUTHOR, URL, PUBLISHED, SOURCE)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s)""",
+                rows
+            )
+            print(f"  ✓ Loaded {len(rows)} news feed items")
+        cursor.close()
+    
     def load_all(self, data: Dict):
         """Load all OSINT data into Snowflake tables."""
         print("\n" + "="*60)
         print("LOADING OSINT DATA TO SNOWFLAKE")
         print("="*60)
         
-        print("\n[1/14] Loading raw JSON data...")
+        print("\n[1/16] Loading raw JSON data...")
         self.load_raw_data(data)
         
-        print("\n[2/14] Loading flights...")
+        print("\n[2/16] Loading flights...")
         self.load_flights(data)
         
-        print("\n[3/14] Loading earthquakes...")
+        print("\n[3/16] Loading earthquakes...")
         self.load_earthquakes(data)
         
-        print("\n[4/14] Loading weather alerts...")
+        print("\n[4/16] Loading weather alerts...")
         self.load_weather_alerts(data)
         
-        print("\n[5/14] Loading air quality...")
+        print("\n[5/16] Loading air quality...")
         self.load_air_quality(data)
         
-        print("\n[6/14] Loading threat IPs...")
+        print("\n[6/16] Loading threat IPs...")
         self.load_threat_ips(data)
         
-        print("\n[7/14] Loading threat URLs...")
+        print("\n[7/16] Loading threat URLs...")
         self.load_threat_urls(data)
         
-        print("\n[8/14] Loading satellites...")
+        print("\n[8/16] Loading satellites...")
         self.load_satellites(data)
         
-        print("\n[9/14] Loading space weather...")
+        print("\n[9/16] Loading space weather...")
         self.load_space_weather(data)
         
-        print("\n[10/14] Loading threat intel IOCs...")
+        print("\n[10/16] Loading threat intel IOCs...")
         self.load_threat_intel(data)
         
-        print("\n[11/14] Loading crypto prices...")
+        print("\n[11/16] Loading crypto prices...")
         self.load_crypto_prices(data)
         
-        print("\n[12/14] Loading currency rates...")
+        print("\n[12/16] Loading currency rates...")
         self.load_currency_rates(data)
         
-        print("\n[13/14] Loading countries...")
+        print("\n[13/16] Loading countries...")
         self.load_countries(data)
         
-        print("\n[14/14] Loading world leaders...")
+        print("\n[14/16] Loading world leaders...")
         self.load_world_leaders(data)
+        
+        print("\n[15/16] Loading vulnerabilities...")
+        self.load_vulnerabilities(data)
+        
+        print("\n[16/16] Loading news feeds...")
+        self.load_news_feeds(data)
         
         self.conn.commit()
         print("\n" + "="*60)

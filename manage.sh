@@ -272,6 +272,16 @@ cmd_status() {
     else
         warn "snowflake-connector-python not installed"
     fi
+    if python3 -c "import feedparser" 2>/dev/null; then
+        ok "feedparser installed"
+    else
+        warn "feedparser not installed (needed for RSS feeds)"
+    fi
+    if python3 -c "import pandas" 2>/dev/null; then
+        ok "pandas installed"
+    else
+        warn "pandas not installed (needed for AI notebook)"
+    fi
 
     echo ""
 }
@@ -407,8 +417,8 @@ cmd_validate() {
     # Required files
     echo -e "\n${BOLD}Required Files:${NC}"
     for reqfile in osint_fetcher.py snowflake_loader.py pipeline.py requirements.txt \
-                   load_to_snowflake.sql run_pipeline.sh dashboard/package.json \
-                   dashboard/src/App.tsx dashboard/src/App.css; do
+                   load_to_snowflake.sql run_pipeline.sh manage.sh osint_ai_analysis.ipynb \
+                   dashboard/package.json dashboard/src/App.tsx dashboard/src/App.css; do
         if [ -f "$SCRIPT_DIR/$reqfile" ]; then
             ok "$reqfile"
         else
@@ -460,6 +470,22 @@ except:
         ok "USGS API reachable (HTTP 200)"
     else
         warn "USGS API returned $status_code (may be offline)"
+    fi
+
+    info "Testing CISA KEV API..."
+    local cisa_code
+    cisa_code=$(python3 -c "
+import requests
+try:
+    r = requests.get('https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json', timeout=15)
+    print(r.status_code)
+except:
+    print('0')
+" 2>/dev/null)
+    if [ "$cisa_code" = "200" ]; then
+        ok "CISA KEV API reachable (HTTP 200)"
+    else
+        warn "CISA KEV API returned $cisa_code (may be offline)"
     fi
 
     echo ""
